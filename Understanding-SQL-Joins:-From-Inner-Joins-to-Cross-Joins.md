@@ -59,3 +59,5 @@ Notice a few key points:
 
 This basic scenario demonstrates the core concept of inner joins: they combine rows from two tables based on a related column between them, including only the rows where this relationship exists in both tables. This allows us to bring together related data that's spread across multiple tables in a relational database, forming the foundation for more complex queries and data analysis.
 
+Artifact : https://claude.site/artifacts/45573730-fb60-4c54-a436-d33757848d3b
+
