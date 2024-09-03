@@ -1,4 +1,4 @@
-# Understanding Many-to-Many Relationships: A School Database Example
+
 
 Imagine you're creating a database for Greenwood High School. You start with two simple tables:
 
