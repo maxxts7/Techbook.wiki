@@ -49,7 +49,7 @@ The result of this join would be:
 
 Notice a few key points:
 
-1. The result includes only employees who have a matching department. Frank, whose `department_id` is 4, doesn't appear in the result because there's no corresponding department with `id` 4.
+1. The result includes only employees who have a matching department. Frank, whose `department_id` is 4, doesn't appear in the result because there's no corresponding department with `id` 4. (Note: If we wanted to include Frank in the results despite not having a matching department, we would use a LEFT JOIN or OUTER JOIN instead of an INNER JOIN.)
 
 2. The join allows us to see the department names instead of just the `department_id` numbers, making the data more readable and informative.
 
