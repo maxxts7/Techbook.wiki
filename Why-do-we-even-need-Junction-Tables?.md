@@ -1,244 +1,129 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Unlocking the Power of Recursive CTEs in SQL</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            line-height: 1.6;
-            color: #333;
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-        h1, h2 {
-            color: #2c3e50;
-        }
-        code {
-            background-color: #f4f4f4;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            display: block;
-            padding: 10px;
-            white-space: pre-wrap;
-        }
-        table {
-            border-collapse: collapse;
-            width: 100%;
-            margin-bottom: 20px;
-        }
-        th, td {
-            border: 1px solid #ddd;
-            padding: 8px;
-            text-align: left;
-        }
-        th {
-            background-color: #f2f2f2;
-        }
-    </style>
-</head>
-<body>
-    <h1>Unlocking the Power of Recursive CTEs in SQL</h1>
 
-    <p>Recursive Common Table Expressions (CTEs) are a powerful feature in SQL that allow you to write queries that refer to themselves. This self-referential nature makes recursive CTEs particularly useful for dealing with hierarchical or tree-structured data. In this post, we'll explore what recursive CTEs are, how they work, and when to use them.</p>
 
-    <h2>What is a Recursive CTE?</h2>
+Imagine you're creating a database for Greenwood High School. You start with two simple tables:
 
-    <p>A recursive CTE is a Common Table Expression that references itself. It consists of two parts:</p>
+Students:
+| StudentID | Name | Address |
+|-----------|------|---------|
+| 1 | John Smith | 123 Maple St, Greenwood |
+| 2 | Emma Johnson | 456 Oak Ave, Greenwood |
 
-    <ol>
-        <li>An anchor member (the non-recursive term)</li>
-        <li>A recursive member (the recursive term)</li>
-    </ol>
+Courses:
+| CourseID | Name |
+|----------|------|
+| 101 | Algebra |
+| 102 | Biology |
 
-    <p>The general structure looks like this:</p>
+The principal asks, "How do we know which students are in which courses?"
 
-    <code>WITH RECURSIVE cte_name AS (
-    -- Anchor member
-    SELECT ...
-    UNION ALL
-    -- Recursive member
-    SELECT ...
-    FROM cte_name
-    WHERE ...
-)
-SELECT * FROM cte_name;</code>
+## Attempt 1: Adding Courses to the Student Table
 
-    <p>The query starts with the anchor member, then applies the recursive member repeatedly until the recursion stops (when the WHERE clause in the recursive member returns no rows).</p>
+Your first thought is to add a course column to the student table:
 
-    <h2>How Recursive CTEs Work</h2>
+Students:
+| StudentID | Name | Address | Course |
+|-----------|------|---------|--------|
+| 1 | John Smith | 123 Maple St, Greenwood | Algebra |
+| 2 | Emma Johnson | 456 Oak Ave, Greenwood | Algebra |
 
-    <p>Let's break down the process:</p>
+This works until Emma decides to also take Biology.
 
-    <ol>
-        <li>Execute the anchor member to create the base result set.</li>
-        <li>Execute the recursive member, substituting the current result set for the recursive reference.</li>
-        <li>Union all the results.</li>
-        <li>Repeat steps 2-3 until the recursive member returns no rows.</li>
-    </ol>
+## Attempt 2: Multiple Course Columns
 
-    <h2>A Simple Example: Generating a Sequence</h2>
+To solve this, you add multiple course columns:
 
-    <p>Let's start with a simple example that generates a sequence of numbers:</p>
+Students:
+| StudentID | Name | Address | Course1 | Course2 |
+|-----------|------|---------|---------|---------|
+| 1 | John Smith | 123 Maple St, Greenwood | Algebra | NULL |
+| 2 | Emma Johnson | 456 Oak Ave, Greenwood | Algebra | Biology |
 
-    <code>WITH RECURSIVE number_sequence AS (
-    -- Anchor member
-    SELECT 1 AS n
-    UNION ALL
-    -- Recursive member
-    SELECT n + 1
-    FROM number_sequence
-    WHERE n < 10
-)
-SELECT * FROM number_sequence;</code>
+This seems to work, but what if a new student, Michael, wants to take three courses? You'd need to keep adding columns.
 
-    <p>This query will generate the numbers 1 through 10. Here's how it works:</p>
+## Attempt 3: Repeating Student Rows
 
-    <ol>
-        <li>The anchor member generates the first row (1).</li>
-        <li>The recursive member adds 1 to the previous number and includes it if it's less than 10.</li>
-        <li>This process repeats until we reach 10.</li>
-    </ol>
+You try a different approach:
 
-    <h2>A Practical Example: Traversing a Tree Structure</h2>
+Students:
+| StudentID | Name | Address | Course |
+|-----------|------|---------|--------|
+| 1 | John Smith | 123 Maple St, Greenwood | Algebra |
+| 2 | Emma Johnson | 456 Oak Ave, Greenwood | Algebra |
+| 2 | Emma Johnson | 456 Oak Ave, Greenwood | Biology |
 
-    <p>Let's consider an employee table where each employee has a manager (represented by manager_id):</p>
+This allows students to take multiple courses, but now you have repeated data. What happens if Emma moves to 789 Pine Rd? You'd have to update multiple rows, risking inconsistencies if you miss one.
 
-    <code>CREATE TABLE employees (
-    id INT PRIMARY KEY,
-    name VARCHAR(100),
-    manager_id INT
-);
+## Attempt 4: Adding Students to Course Table
 
-INSERT INTO employees VALUES
-(1, 'Alice', NULL),
-(2, 'Bob', 1),
-(3, 'Charlie', 1),
-(4, 'David', 2),
-(5, 'Eve', 2),
-(6, 'Frank', 3);</code>
+You try the reverse approach:
 
-    <p>Now, let's write a query to get all subordinates of Alice (ID 1):</p>
+Courses:
+| CourseID | Name | Student1 | Address1 | Student2 | Address2 |
+|----------|------|----------|----------|----------|----------|
+| 101 | Algebra | John Smith | 123 Maple St, Greenwood | Emma Johnson | 456 Oak Ave, Greenwood |
+| 102 | Biology | Emma Johnson | 456 Oak Ave, Greenwood | NULL | NULL |
 
-    <code>WITH RECURSIVE subordinates AS (
-    -- Anchor member
-    SELECT id, name, manager_id, 1 AS level
-    FROM employees
-    WHERE id = 1
-    UNION ALL
-    -- Recursive member
-    SELECT e.id, e.name, e.manager_id, s.level + 1
-    FROM employees e
-    JOIN subordinates s ON e.manager_id = s.id
-)
-SELECT * FROM subordinates;</code>
+This works for now, but what happens when a third student wants to join Algebra? You'd need to add more columns.
 
-    <h3>Step-by-Step Explanation with Table States</h3>
+## The Solution: Junction Table
 
-    <h4>1. Initial State:</h4>
-    <p>First, let's look at our initial employees table:</p>
+After much frustration, you discover the concept of a junction table. You keep your original tables:
 
-    <table>
-        <tr><th>id</th><th>name</th><th>manager_id</th></tr>
-        <tr><td>1</td><td>Alice</td><td>NULL</td></tr>
-        <tr><td>2</td><td>Bob</td><td>1</td></tr>
-        <tr><td>3</td><td>Charlie</td><td>1</td></tr>
-        <tr><td>4</td><td>David</td><td>2</td></tr>
-        <tr><td>5</td><td>Eve</td><td>2</td></tr>
-        <tr><td>6</td><td>Frank</td><td>3</td></tr>
-    </table>
+Students:
+| StudentID | Name | Address |
+|-----------|------|---------|
+| 1 | John Smith | 123 Maple St, Greenwood |
+| 2 | Emma Johnson | 456 Oak Ave, Greenwood |
 
-    <h4>2. Anchor Member Execution:</h4>
-    <p>The query starts by executing the anchor member, selecting Alice (ID 1) and setting her level to 1.</p>
+Courses:
+| CourseID | Name |
+|----------|------|
+| 101 | Algebra |
+| 102 | Biology |
 
-    <table>
-        <tr><th>id</th><th>name</th><th>manager_id</th><th>level</th></tr>
-        <tr><td>1</td><td>Alice</td><td>NULL</td><td>1</td></tr>
-    </table>
+And create a new table to manage enrollments:
 
-    <h4>3. First Recursion:</h4>
-    <p>The recursive member executes, joining the employees table with the current result set.</p>
+Enrollments (Junction Table):
+| StudentID | CourseID |
+|-----------|----------|
+| 1 | 101 |
+| 2 | 101 |
+| 2 | 102 |
 
-    <table>
-        <tr><th>id</th><th>name</th><th>manager_id</th><th>level</th></tr>
-        <tr><td>1</td><td>Alice</td><td>NULL</td><td>1</td></tr>
-        <tr><td>2</td><td>Bob</td><td>1</td><td>2</td></tr>
-        <tr><td>3</td><td>Charlie</td><td>1</td><td>2</td></tr>
-    </table>
+Now, let's see how this handles different scenarios:
 
-    <h4>4. Second Recursion:</h4>
-    <p>The recursive member executes again, finding employees whose manager_id matches either Bob's or Charlie's id.</p>
+| Scenario | Generic Action |
+|----------|----------------|
+| A new student, Michael Lee, joins the school and enrolls in Biology | 1. Add a new record to the Students table<br>2. Add a new record to the Enrollments table |
+| A new course, Chemistry, is added, and John enrolls | 1. Add a new record to the Courses table<br>2. Add a new record to the Enrollments table |
+| Emma decides to take Chemistry as well | Add a new record to the Enrollments table |
+| Find all students in Algebra | 1. Look up the CourseID for Algebra<br>2. Query the Enrollments table for all records with this CourseID<br>3. Use the resulting StudentIDs to query the Students table |
+| Find all courses John is taking | 1. Look up John's StudentID<br>2. Query the Enrollments table for all records with this StudentID<br>3. Use the resulting CourseIDs to query the Courses table |
+| Emma moves to 789 Pine Rd, Greenwood | Update a single record in the Students table |
 
-    <table>
-        <tr><th>id</th><th>name</th><th>manager_id</th><th>level</th></tr>
-        <tr><td>1</td><td>Alice</td><td>NULL</td><td>1</td></tr>
-        <tr><td>2</td><td>Bob</td><td>1</td><td>2</td></tr>
-        <tr><td>3</td><td>Charlie</td><td>1</td><td>2</td></tr>
-        <tr><td>4</td><td>David</td><td>2</td><td>3</td></tr>
-        <tr><td>5</td><td>Eve</td><td>2</td><td>3</td></tr>
-        <tr><td>6</td><td>Frank</td><td>3</td><td>3</td></tr>
-    </table>
+This solution handles all scenarios elegantly, without needing to modify table structures or repeat data. Note how changing Emma's address now only requires updating a single row in the Students table, regardless of how many courses she's enrolled in.
 
-    <h4>5. Third Recursion:</h4>
-    <p>The recursive member executes once more, but finds no new employees to add.</p>
+## Extended Junction Table
 
-    <p>The result remains the same as after the second recursion.</p>
+We can easily extend the junction table to include more information:
 
-    <h4>6. Final Result:</h4>
-    <p>The query returns all rows accumulated through the recursion process:</p>
+Enrollments (Extended):
+| StudentID | CourseID | EnrollmentDate |
+|-----------|----------|----------------|
+| 1 | 101 | 2023-09-01 |
+| 2 | 101 | 2023-09-01 |
+| 2 | 102 | 2023-09-02 |
 
-    <table>
-        <tr><th>id</th><th>name</th><th>manager_id</th><th>level</th></tr>
-        <tr><td>1</td><td>Alice</td><td>NULL</td><td>1</td></tr>
-        <tr><td>2</td><td>Bob</td><td>1</td><td>2</td></tr>
-        <tr><td>3</td><td>Charlie</td><td>1</td><td>2</td></tr>
-        <tr><td>4</td><td>David</td><td>2</td><td>3</td></tr>
-        <tr><td>5</td><td>Eve</td><td>2</td><td>3</td></tr>
-        <tr><td>6</td><td>Frank</td><td>3</td><td>3</td></tr>
-    </table>
+This allows you to track when each student enrolled in each course, without affecting the structure of the Students or Courses tables.
 
-    <p>This final result gives us Alice and all her direct and indirect subordinates, along with their level in the hierarchy.</p>
+## Conclusion
 
-    <h3>How the JOIN Works in Each Step</h3>
+The junction table solves the many-to-many relationship problem by allowing:
+1. Students to enroll in any number of courses
+2. Courses to have any number of students
+3. Easy addition of new students, courses, or enrollments
+4. Efficient querying of relationships in both directions
+5. Additional enrollment-specific data to be stored
+6. Simple updates to student or course information without risking data inconsistencies
 
-    <ol>
-        <li>In the first recursion, the JOIN condition <code>e.manager_id = s.id</code> matches employees (e) whose manager_id is 1, which is Alice's id from the anchor member result.</li>
-        <li>In the second recursion, the JOIN condition matches employees whose manager_id is either 2 or 3, which are the ids of Bob and Charlie from the previous recursion result.</li>
-        <li>In the third recursion, the JOIN looks for employees whose manager_id is 4, 5, or 6, but finds no matches, thus ending the recursion.</li>
-    </ol>
-
-    <p>This recursive process effectively traverses the entire hierarchy under Alice, regardless of how many levels deep it goes. The JOIN in the recursive member is key to this process, as it connects each level of the hierarchy to the next by matching employees to their managers.</p>
-
-    <h2>When to Use Recursive CTEs</h2>
-
-    <p>Recursive CTEs are particularly useful for:</p>
-
-    <ol>
-        <li>Traversing hierarchical data (like organizational structures, file systems, or category trees)</li>
-        <li>Generating series of data (like date ranges or number sequences)</li>
-        <li>Performing calculations that depend on previous results (like running totals or moving averages)</li>
-        <li>Graph traversal problems (like finding paths between nodes)</li>
-    </ol>
-
-    <h2>Performance Considerations</h2>
-
-    <p>While powerful, recursive CTEs can be performance-intensive for large datasets. Here are a few tips:</p>
-
-    <ol>
-        <li>Always include a termination condition to prevent infinite loops.</li>
-        <li>Try to limit the depth of recursion if possible.</li>
-        <li>Consider using indexes on the columns used in the join and WHERE clauses.</li>
-        <li>For very large hierarchies, consider alternative methods like closure tables or nested sets.</li>
-    </ol>
-
-    <h2>Conclusion</h2>
-
-    <p>Recursive CTEs are a powerful tool in the SQL developer's toolkit. They allow you to solve complex hierarchical and graph-based problems with relatively simple and intuitive SQL code. While they may take some getting used to, mastering recursive CTEs can greatly enhance your ability to work with complex data structures in SQL.</p>
-
-    <p>Remember, like any powerful tool, recursive CTEs should be used judiciously. Always consider the nature of your data and the specific problem you're trying to solve when deciding whether a recursive CTE is the right approach.</p>
-
-    <p>Happy querying!</p>
-</body>
-</html>
+This approach provides flexibility, eliminates redundancy, and allows the database to grow with Greenwood High School's needs.
