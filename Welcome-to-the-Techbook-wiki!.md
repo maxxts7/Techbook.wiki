@@ -6,7 +6,7 @@ At the core of our approach is the belief that effective learning of any new tec
 1. **Understanding the Big Picture**
 2. **Diving into Practical Scenarios**
 
-The idea is to create a w3c shools inspired tutorials but with more insights and depth while being conscise
+The idea is to create a w3c shools inspired tutorials but with more insights and depth while being concise
 
 ### Phase 1: Understanding the Big Picture
 
